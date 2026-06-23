@@ -1,0 +1,37 @@
+name: Build and Deploy to GKE
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+env:
+  PROJECT_ID: scotiapoc-migration-demo
+  REGISTRY: us-central1-docker.pkg.dev/scotiapoc-migration-demo/migration-demo
+  APP_NAME: k8s-express-api-example
+  GKE_CLUSTER: scotiapoc-gke
+  GKE_REGION: us-central1
+  NAMESPACE: atlas-prod
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Auth GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - name: Docker auth
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+      - name: Build and push
+        run: |
+          docker buildx build --platform linux/amd64 \
+            -t $REGISTRY/$APP_NAME:${{ github.sha }} \
+            -t $REGISTRY/$APP_NAME:latest \
+            --push .
+      - name: Deploy to GKE
+        run: |
+          gcloud container clusters get-credentials $GKE_CLUSTER --region $GKE_REGION
+          helm upgrade --install $APP_NAME gke-migration/helm/$APP_NAME \
+            -n $NAMESPACE \
+            --set image.repository=$REGISTRY/$APP_NAME \
+            --set image.tag=${{ github.sha }} --wait

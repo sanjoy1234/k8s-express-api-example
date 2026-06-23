@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-express-api-example
+  namespace: atlas-prod
+  labels:
+    app: k8s-express-api-example
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: k8s-express-api-example
+  template:
+    metadata:
+      labels:
+        app: k8s-express-api-example
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      containers:
+        - name: k8s-express-api-example
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: k8s-express-api-example-config
+          env:
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: k8s-express-api-example-redis
+                  key: REDIS_URL
+            - name: REDIS_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: k8s-express-api-example-redis
+                  key: REDIS_PORT
+            - name: GITHUB_API_URL
+              valueFrom:
+                secretKeyRef:
+                  name: k8s-express-api-example-secrets
+                  key: GITHUB_API_URL
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
