@@ -1,0 +1,15 @@
+replicaCount: 2
+image:
+  repository: us-central1-docker.pkg.dev/scotiapoc-migration-demo/migration-demo/k8s-express-api-example
+  tag: latest
+  pullPolicy: Always
+service:
+  port: 3000
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits:   { cpu: 500m, memory: 512Mi }
+hpa:
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+terminationGracePeriodSeconds: 60
