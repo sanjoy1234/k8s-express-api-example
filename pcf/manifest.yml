@@ -1,0 +1,9 @@
+applications:
+- name: k8s-express-api-example
+  memory: 512M
+  instances: 2
+  buildpacks:
+  - nodejs_buildpack
+  routes:
+  - route: express-api.apps.internal
+  services: ['redis-cache']

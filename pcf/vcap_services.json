@@ -1,0 +1,19 @@
+{
+  "application": {
+    "name": "k8s-express-api-example",
+    "uris": [
+      "express-api.apps.internal"
+    ],
+    "application_id": "mock-k8s-express-api-example"
+  },
+  "cf_api": "https://api.mock.pcf.internal",
+  "redis": [
+    {
+      "name": "redis-cache",
+      "credentials": {
+        "host": "redis.internal",
+        "port": 6379
+      }
+    }
+  ]
+}

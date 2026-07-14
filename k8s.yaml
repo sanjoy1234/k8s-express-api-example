@@ -1,0 +1,164 @@
+---
+# Source: k8s-express-api-example/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: k8s-express-api-example
+spec:
+  podSelector:
+    matchLabels: {app: k8s-express-api-example}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - ports:
+    - protocol: TCP
+      port: 3000
+  egress:
+  - to:
+    - namespaceSelector: {}
+---
+# Source: k8s-express-api-example/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: k8s-express-api-example
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: k8s-express-api-example}
+---
+# Source: k8s-express-api-example/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: k8s-express-api-example-services
+type: Opaque
+stringData:
+  SERVICE_BINDINGS: "{}"
+---
+# Source: k8s-express-api-example/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-express-api-example-config
+data:
+  APP_ID: k8s-express-api-example
+  PORT: "3000"
+---
+# Source: k8s-express-api-example/templates/deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-express-api-example
+spec:
+  type: ClusterIP
+  selector: {app: k8s-express-api-example}
+  ports:
+  - name: http
+    port: 80
+    targetPort: 3000
+---
+# Source: k8s-express-api-example/templates/redis.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  type: ClusterIP
+  selector: {app: redis}
+  ports:
+  - port: 6379
+    targetPort: 6379
+---
+# Source: k8s-express-api-example/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-express-api-example
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: k8s-express-api-example}
+  template:
+    metadata:
+      labels: {app: k8s-express-api-example}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: app
+        image: us-central1-docker.pkg.dev/MigrationFactory-migration-demo/MigrationFactory/k8s-express-api-example:phase-b
+        ports:
+        - name: http
+          containerPort: 3000
+        envFrom:
+        - configMapRef: {name: k8s-express-api-example-config}
+        - secretRef: {name: k8s-express-api-example-services}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        resources:
+          limits:
+            cpu: 300m
+            memory: 384Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
+        readinessProbe:
+          tcpSocket: {port: 3000}
+          initialDelaySeconds: 10
+        livenessProbe:
+          tcpSocket: {port: 3000}
+          initialDelaySeconds: 30
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+# Source: k8s-express-api-example/templates/redis.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {cpu: 100m, memory: 96Mi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+---
+# Source: k8s-express-api-example/templates/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: k8s-express-api-example
+spec:
+  minReplicas: 1
+  maxReplicas: 2
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: k8s-express-api-example
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 75

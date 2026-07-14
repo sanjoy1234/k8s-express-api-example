@@ -1,0 +1,4 @@
+apiVersion: v2
+name: k8s-express-api-example
+version: 0.2.0
+appVersion: phase-b
