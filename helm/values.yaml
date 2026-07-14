@@ -1,0 +1,11 @@
+replicaCount: 1
+image:
+  repository: us-central1-docker.pkg.dev/MigrationFactory-migration-demo/MigrationFactory/k8s-express-api-example
+  tag: phase-b
+service:
+  port: 80
+  targetPort: 3000
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {cpu: 300m, memory: 384Mi}
+serviceBindings: {}

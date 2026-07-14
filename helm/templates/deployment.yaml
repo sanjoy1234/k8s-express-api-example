@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-express-api-example
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels: {app: k8s-express-api-example}
+  template:
+    metadata:
+      labels: {app: k8s-express-api-example}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: app
+        image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        ports:
+        - name: http
+          containerPort: 3000
+        envFrom:
+        - configMapRef: {name: k8s-express-api-example-config}
+        - secretRef: {name: k8s-express-api-example-services}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        resources: {{- toYaml .Values.resources | nindent 10 }}
+        readinessProbe:
+          tcpSocket: {port: 3000}
+          initialDelaySeconds: 10
+        livenessProbe:
+          tcpSocket: {port: 3000}
+          initialDelaySeconds: 30
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-express-api-example
+spec:
+  type: ClusterIP
+  selector: {app: k8s-express-api-example}
+  ports:
+  - name: http
+    port: {{ .Values.service.port }}
+    targetPort: {{ .Values.service.targetPort }}
